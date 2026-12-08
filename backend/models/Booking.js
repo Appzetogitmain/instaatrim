@@ -38,6 +38,8 @@ const bookingSchema = new mongoose.Schema({
   paymentMethod: { type: String }, // e.g. "Pay Online", "Pay at Salon (COD)"
   paymentStatus: { type: String, enum: ['Pending', 'Paid', 'Failed', 'Successful'], default: 'Pending' },
   transactionId: { type: String },
+  // Salon tapped "Complete" on an unpaid booking → the customer's app asks how they pay (Pay at Salon / Pay Online)
+  paymentRequested: { type: Boolean, default: false },
   staffId: { type: String },
   staffName: { type: String }, // stylist the customer picked at checkout
   stylistFee: { type: Number, default: 0 }, // fee for picking that stylist (Platform Settings at booking time)

@@ -513,12 +513,14 @@ exports.updateBookingStatus = async (req, res) => {
         const { id } = req.params;
         const { status, cancelReason } = req.body;
 
-        const current = await Booking.findById(id).select('status salonId customerId dateKey time altTimes staffId staffName services.duration services.quantity paymentStatus finalPaid').lean();
+        const current = await Booking.findById(id).select('status salonId customerId dateKey time altTimes staffId staffName services.duration services.quantity paymentStatus finalPaid paymentRequested').lean();
         const role = current ? bookingAccess(req, current) : null;
         if (!current || !role) {
             return res.status(404).json({ success: false, message: 'Booking not found' });
         }
-        if (role === 'customer' && status !== 'Cancelled') {
+        // Customer may cancel, or finish the payment step the salon asked for (salon tapped "Complete")
+        const customerPaying = role === 'customer' && status === 'Completed' && current.paymentRequested === true && current.status === 'Service Started';
+        if (role === 'customer' && status !== 'Cancelled' && !customerPaying) {
             return res.status(403).json({ success: false, code: 'ILLEGAL_TRANSITION', message: 'You can only cancel your booking.' });
         }
         if (role !== 'admin' && status !== current.status && FINAL_STATUSES.includes(current.status)) {
@@ -528,9 +530,38 @@ exports.updateBookingStatus = async (req, res) => {
         const updateData = { status };
         if (cancelReason) updateData.cancelReason = cancelReason;
 
-        // Salon took the bill online (Razorpay) while completing the service → the booking is completed
-        // only after Razorpay confirms that payment (real, successful, unused and covers the bill)
-        if (status === 'Completed' && role !== 'customer' && req.body.transactionId && !['Paid', 'Successful'].includes(current.paymentStatus)) {
+        // Salon taps "Complete" on an unpaid booking of an app customer → the service is not completed yet:
+        // the customer's app asks how they pay (Pay at Salon / Pay Online). If the customer does not answer,
+        // the salon taps "Complete" again and it is completed as paid at the salon. Walk-ins complete directly.
+        const unpaid = !['Paid', 'Successful'].includes(current.paymentStatus);
+        const appCustomer = require('mongoose').Types.ObjectId.isValid(String(current.customerId));
+        if (status === 'Completed' && role !== 'customer' && current.status === 'Service Started' && unpaid && appCustomer && !current.paymentRequested) {
+            const asked = await Booking.findByIdAndUpdate(id, { paymentRequested: true }, { new: true });
+            const ioAsk = getSocketIO();
+            if (ioAsk) ioAsk.emit('booking_updated', asked);
+            try {
+                const Customer = require('../models/Customer');
+                const cust = await Customer.findById(asked.customerId).select('fcmtoken fcmtokenweb').lean();
+                const tokens = [...new Set([cust?.fcmtoken, cust?.fcmtokenweb].filter((t) => t && typeof t === 'string'))];
+                for (const token of tokens) {
+                    await sendPushNotification(token, 'Service Completed ✅', `${asked.salonName || 'The salon'} has completed your service. Please pay ₹${asked.finalPaid} (#${asked._id})`, {
+                        type: 'PAYMENT_REQUESTED',
+                        bookingId: String(asked._id),
+                        salonId: String(asked.salonId || ''),
+                        tag: `pay-${asked._id}`,
+                        link: '/customer/bookings'
+                    });
+                }
+            } catch (pushErr) {
+                console.error('[FCM] customer payment request push error:', pushErr.message);
+            }
+            return res.status(200).json({ success: true, paymentRequested: true, data: asked });
+        }
+        if (status === 'Completed') updateData.paymentRequested = false;
+
+        // Bill paid online (Razorpay) at completion → the booking is completed only after Razorpay
+        // confirms that payment (real, successful, unused and covers the bill)
+        if (status === 'Completed' && req.body.transactionId && unpaid) {
             const pay = await verifyOnlinePayment(req.body.transactionId, current.finalPaid);
             if (pay.ok !== true) {
                 return res.status(402).json({ success: false, code: 'PAYMENT_NOT_VERIFIED', message: pay.message || 'Payment could not be verified right now. Please try again.' });

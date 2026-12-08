@@ -5,6 +5,7 @@ import { computeDiscount, isFirstBookingForCustomer } from '../../../shared/stor
 import { getBestOfferForService } from '../../../shared/lib/offers';
 import { dateKey } from '../../../shared/lib/time';
 import { pickedStylistId } from '../../../shared/lib/stylist';
+import { ServicePaymentModal } from '../components/ServicePaymentModal';
 
 import { io } from 'socket.io-client';
 import { requestFirebaseToken, messaging } from '../../../shared/lib/firebase';
@@ -658,6 +659,16 @@ export const CustomerProvider = ({ children }) => {
   // ---------------- Bookings (shared store) ----------------
   const bookings = useMemo(() => user ? state.bookings.filter((b) => b.customerId === user.id) : [], [state.bookings, user?.id]);
 
+  // Salon tapped "Complete" on my unpaid booking → ask how I pay (Pay at Salon / Pay Online)
+  const [closedPayIds, setClosedPayIds] = useState([]);
+  const payBooking = useMemo(
+    () =>
+      bookings.find(
+        (b) => b.paymentRequested && b.status === 'Service Started' && !['Paid', 'Successful'].includes(b.paymentStatus) && !closedPayIds.includes(b.id)
+      ) || null,
+    [bookings, closedPayIds]
+  );
+
   const createBooking = useCallback(
     async (bookingData) => {
       // Must be a real logged-in customer from DB (not a demo / fallback record),
@@ -946,6 +957,13 @@ export const CustomerProvider = ({ children }) => {
       }}
     >
       {children}
+      <ServicePaymentModal
+        key={payBooking?.id || 'none'}
+        booking={payBooking}
+        onClose={() => payBooking && setClosedPayIds((prev) => [...prev, payBooking.id])}
+        onComplete={(bookingId, extra) => api.bookings.updateStatus(bookingId, 'Completed', extra)}
+        showToast={showToast}
+      />
       {toastMessage && (
         <div className="fixed top-16 lg:top-20 left-1/2 -translate-x-1/2 z-50 bg-stone-900/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg backdrop-blur-md transition-all animate-bounce">
           {toastMessage}

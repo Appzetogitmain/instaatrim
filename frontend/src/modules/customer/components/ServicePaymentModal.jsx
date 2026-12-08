@@ -4,12 +4,12 @@ import { CheckCircle2, Banknote, Smartphone, X } from 'lucide-react';
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:6200/api';
 
 /**
- * Shown when the salon taps "Complete" on a booking whose bill is not paid yet.
- * - Pay at Salon → completes the service right away (same as before).
- * - Pay Online   → Razorpay (same flow as the customer checkout). The service is completed ONLY after
- *                  the payment succeeds; closing Razorpay / a failed payment leaves the booking as it was.
+ * Shown in the customer's app when the salon taps "Complete" on a booking whose bill is not paid yet.
+ * - Pay at Salon → the service is completed (customer pays cash / card at the salon).
+ * - Pay Online   → Razorpay (same flow as checkout). The service is completed ONLY after the payment
+ *                  succeeds; closing Razorpay / a failed payment leaves the booking as it was.
  */
-export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }) => {
+export const ServicePaymentModal = ({ booking, onClose, onComplete, showToast }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   // payment went through but the booking could not be completed (e.g. network) → retry with the same payment
@@ -25,7 +25,7 @@ export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }
       await onComplete(booking.id, extra);
       onClose();
     } catch (e) {
-      setError(e?.message || 'Could not complete service');
+      setError(e?.message || 'Could not complete. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -49,7 +49,7 @@ export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }
       if (!data.success) throw new Error('Failed to initialize payment');
 
       const rzp = new window.Razorpay({
-        key: 'rzp_test_S3IcSS1NbymL6D', // same key as the customer checkout
+        key: 'rzp_test_S3IcSS1NbymL6D', // same key as checkout
         amount: data.data.amount,
         currency: data.data.currency,
         name: 'DrimStyle',
@@ -79,10 +79,10 @@ export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }
         prefill: { name: booking.customerName || 'Customer', contact: booking.customerPhone || '' },
         theme: { color: '#881337' },
         modal: {
-          // Razorpay opened but not paid → service stays not completed
+          // Razorpay opened but not paid → nothing is completed
           ondismiss: () => {
             setBusy(false);
-            showToast('Payment cancelled. Service is not completed yet.', 'error');
+            showToast('Payment cancelled');
           }
         }
       });
@@ -116,10 +116,10 @@ export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }
           </div>
           <h3 className="text-sm font-bold text-stone-900">Service has been completed</h3>
           <p className="text-[11px] text-stone-500">
-            {booking.customerName} • #{booking.id}
+            {booking.salonName} • #{booking.id}
           </p>
           <p className="text-xs text-stone-700">
-            Amount to collect: <span className="font-bold text-rose-900">₹{amount}</span>
+            Amount to pay: <span className="font-bold text-brand-maroon">₹{amount}</span>
           </p>
         </div>
 
@@ -127,7 +127,7 @@ export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }
 
         <div className="space-y-1.5">
           <button
-            onClick={() => finish({ paymentStatus: 'Successful' })}
+            onClick={() => finish({})}
             disabled={busy || Boolean(paidId)}
             className="w-full flex items-center gap-2.5 p-2.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-left disabled:opacity-50"
           >
@@ -136,7 +136,7 @@ export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }
             </div>
             <div>
               <p className="text-xs font-bold text-stone-900">Pay at Salon</p>
-              <p className="text-[9.5px] text-stone-500">Cash or card collected at the salon</p>
+              <p className="text-[9.5px] text-stone-500">Pay cash or card at the salon</p>
             </div>
           </button>
 
@@ -149,7 +149,7 @@ export const CompleteServiceModal = ({ booking, onClose, onComplete, showToast }
               <Smartphone className="w-4 h-4 text-emerald-600" />
             </div>
             <div>
-              <p className="text-xs font-bold text-stone-900">{paidId ? 'Payment received — Complete Service' : 'Pay Online'}</p>
+              <p className="text-xs font-bold text-stone-900">{paidId ? 'Payment received — tap to finish' : 'Pay Online'}</p>
               <p className="text-[9.5px] text-stone-500">Cards, UPI, Wallets, NetBanking (via Razorpay)</p>
             </div>
           </button>
