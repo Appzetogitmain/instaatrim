@@ -7,6 +7,7 @@ import { io } from 'socket.io-client';
 import { requestFirebaseToken, messaging } from '../../../shared/lib/firebase';
 import { onMessage } from 'firebase/messaging';
 import { handleRealtimeBookingAlert, requestBrowserNotificationPermission } from '../../../shared/lib/soundNotification';
+import { CompleteServiceModal } from '../components/CompleteServiceModal';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:6200/api';
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || API_BASE.replace(/\/api\/?$/, '');
@@ -265,14 +266,28 @@ export const SalonProvider = ({ children }) => {
   );
   const checkInCustomer = useCallback((bookingId) => updateBookingStatus(bookingId, BOOKING_STATUS.CHECKED_IN), [updateBookingStatus]);
   const startService = useCallback((bookingId) => updateBookingStatus(bookingId, BOOKING_STATUS.SERVICE_STARTED), [updateBookingStatus]);
+  // Marks the service Completed (extra = how the bill was paid). Rejects when the server says no.
+  const finishService = useCallback(
+    (bookingId, extra = { paymentStatus: 'Successful' }) =>
+      api.bookings.updateStatus(bookingId, BOOKING_STATUS.COMPLETED, extra).then((b) => {
+        showToast(`Service completed for #${bookingId}. Payment confirmed.`);
+        return b;
+      }),
+    [showToast]
+  );
+  // "Complete" → bill not paid yet: ask how the customer pays (Pay at Salon / Pay Online) first.
+  // Already paid online → completes directly, as before.
+  const [payBookingId, setPayBookingId] = useState(null);
   const completeService = useCallback(
     (bookingId) => {
-      api.bookings
-        .updateStatus(bookingId, BOOKING_STATUS.COMPLETED, { paymentStatus: 'Successful' })
-        .then(() => showToast(`Service completed for #${bookingId}. Payment confirmed.`))
-        .catch((e) => showToast(e.message || 'Could not complete service', 'error'));
+      const b = bookings.find((x) => x.id === bookingId);
+      if (b && !['Paid', 'Successful'].includes(b.paymentStatus)) {
+        setPayBookingId(bookingId);
+        return;
+      }
+      finishService(bookingId).catch((e) => showToast(e.message || 'Could not complete service', 'error'));
     },
-    [showToast]
+    [bookings, finishService, showToast]
   );
   const cancelBooking = useCallback(
     (bookingId, reason = 'Salon requested cancellation') => {
@@ -766,6 +781,13 @@ export const SalonProvider = ({ children }) => {
       }}
     >
       {children}
+      <CompleteServiceModal
+        key={payBookingId || 'none'}
+        booking={payBookingId ? bookings.find((b) => b.id === payBookingId) || null : null}
+        onClose={() => setPayBookingId(null)}
+        onComplete={finishService}
+        showToast={showToast}
+      />
     </SalonContext.Provider>
   );
 };

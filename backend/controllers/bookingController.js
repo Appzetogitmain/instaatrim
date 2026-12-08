@@ -513,7 +513,7 @@ exports.updateBookingStatus = async (req, res) => {
         const { id } = req.params;
         const { status, cancelReason } = req.body;
 
-        const current = await Booking.findById(id).select('status salonId customerId dateKey time altTimes staffId staffName services.duration services.quantity').lean();
+        const current = await Booking.findById(id).select('status salonId customerId dateKey time altTimes staffId staffName services.duration services.quantity paymentStatus finalPaid').lean();
         const role = current ? bookingAccess(req, current) : null;
         if (!current || !role) {
             return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -527,6 +527,18 @@ exports.updateBookingStatus = async (req, res) => {
 
         const updateData = { status };
         if (cancelReason) updateData.cancelReason = cancelReason;
+
+        // Salon took the bill online (Razorpay) while completing the service → the booking is completed
+        // only after Razorpay confirms that payment (real, successful, unused and covers the bill)
+        if (status === 'Completed' && role !== 'customer' && req.body.transactionId && !['Paid', 'Successful'].includes(current.paymentStatus)) {
+            const pay = await verifyOnlinePayment(req.body.transactionId, current.finalPaid);
+            if (pay.ok !== true) {
+                return res.status(402).json({ success: false, code: 'PAYMENT_NOT_VERIFIED', message: pay.message || 'Payment could not be verified right now. Please try again.' });
+            }
+            updateData.paymentMethod = 'Pay Online';
+            updateData.paymentStatus = 'Paid';
+            updateData.transactionId = req.body.transactionId;
+        }
 
         // Salon confirms a waiting (Pending) booking at one of the customer's times
         const confirmingPending = current.status === 'Pending' && status === 'Confirmed';

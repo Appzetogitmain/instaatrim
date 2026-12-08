@@ -128,7 +128,7 @@ export const CheckoutPage = () => {
 
   const paymentOptions = [
     { id: 'pay-online', name: 'Pay Online', sub: 'Cards, UPI, Wallets, NetBanking (via Razorpay)', icon: <Smartphone className="w-4 h-4 text-emerald-600" /> },
-    { id: 'pay-at-salon', name: 'Pay at Salon (COD)', sub: 'Pay cash or card after service', icon: <Banknote className="w-4 h-4 text-amber-600" /> }
+    { id: 'pay-at-salon', name: 'Pay at Salon (COD)', label: 'Pay at Salon', sub: 'Pay cash or card after service', icon: <Banknote className="w-4 h-4 text-amber-600" /> }
   ];
 
   const handleHoldExpire = () => {
@@ -437,7 +437,7 @@ export const CheckoutPage = () => {
                 <div className="flex items-center gap-2.5">
                   <div className="p-1.5 bg-white rounded-lg border border-stone-200 shadow-xs">{opt.icon}</div>
                   <div>
-                    <p className="text-xs font-bold text-stone-900">{opt.name}</p>
+                    <p className="text-xs font-bold text-stone-900">{opt.label || opt.name}</p>
                     <p className="text-[9.5px] text-stone-500">{opt.sub}</p>
                   </div>
                 </div>
