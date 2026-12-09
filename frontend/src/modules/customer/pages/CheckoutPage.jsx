@@ -44,6 +44,10 @@ export const CheckoutPage = () => {
   const { state } = useAppData();
 
   const [paymentMethod, setPaymentMethod] = useState('Pay Online');
+  // Pay Online → "Pay Now" (Razorpay now) or "Pay at Salon" (UPI / card / wallet at the salon — no cash)
+  const [onlineMode, setOnlineMode] = useState('now');
+  const PAY_AT_SALON_ONLINE = 'Pay at Salon (Online - UPI/Card, no cash)';
+  const effectivePaymentMethod = paymentMethod === 'Pay Online' && onlineMode === 'salon' ? PAY_AT_SALON_ONLINE : paymentMethod;
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState(null);
   const [showLoginRequired, setShowLoginRequired] = useState(false); // shown only after a guest taps Confirm
@@ -144,7 +148,7 @@ export const CheckoutPage = () => {
         salonId: cartItems[0]?.salonId,
         salonName: cartItems[0]?.salonName || '',
         address: currentLocation?.area || currentLocation?.address || '',
-        paymentMethod,
+        paymentMethod: effectivePaymentMethod,
         paymentStatus,
         transactionId,
         holdId: bookingSlot.holdId,
@@ -195,8 +199,8 @@ export const CheckoutPage = () => {
 
     setIsProcessing(true);
 
-    if (paymentMethod === 'Pay at Salon (COD)') {
-      // Direct COD Flow
+    if (paymentMethod === 'Pay at Salon (COD)' || effectivePaymentMethod === PAY_AT_SALON_ONLINE) {
+      // Direct COD Flow (also Pay Online → Pay at Salon: paid at the salon by UPI / card, no cash)
       await confirmBookingAfterPayment('Pending', null);
       return;
     }
@@ -427,6 +431,7 @@ export const CheckoutPage = () => {
           </span>
           <div className="space-y-1.5">
             {paymentOptions.map((opt) => (
+              <React.Fragment key={opt.id}>
               <label
                 key={opt.id}
                 onClick={() => setPaymentMethod(opt.name)}
@@ -449,6 +454,36 @@ export const CheckoutPage = () => {
                   {paymentMethod === opt.name && <div className="w-1 h-1 bg-white rounded-full" />}
                 </div>
               </label>
+              {opt.name === 'Pay Online' && paymentMethod === 'Pay Online' && (
+                <div className="ml-4 pl-3 border-l-2 border-rose-100 space-y-1.5">
+                  {[
+                    { id: 'now', title: 'Pay Now', sub: 'Pay online now via Razorpay' },
+                    { id: 'salon', title: 'Pay at Salon', sub: 'Any mode except cash (UPI, Card, Wallet)' }
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setOnlineMode(m.id)}
+                      className={`w-full flex items-center justify-between p-2 rounded-lg border text-left transition-all ${
+                        onlineMode === m.id ? 'border-brand-maroon bg-rose-50/50' : 'border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-[11px] font-bold text-stone-900">{m.title}</p>
+                        <p className="text-[9.5px] text-stone-500">{m.sub}</p>
+                      </div>
+                      <div
+                        className={`w-3 h-3 rounded-full border flex items-center justify-center ${
+                          onlineMode === m.id ? 'border-brand-maroon bg-brand-maroon' : 'border-stone-400'
+                        }`}
+                      >
+                        {onlineMode === m.id && <div className="w-1 h-1 bg-white rounded-full" />}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+              </React.Fragment>
             ))}
           </div>
         </div>

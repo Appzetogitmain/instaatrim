@@ -14,6 +14,8 @@ export const ServicePaymentModal = ({ booking, onClose, onComplete, showToast })
   const [error, setError] = useState(null);
   // payment went through but the booking could not be completed (e.g. network) → retry with the same payment
   const [paidId, setPaidId] = useState(null);
+  // Pay Online → choose "Pay Now" (Razorpay) or "Pay at Salon" (UPI / card / wallet at the salon, no cash)
+  const [showOnlineModes, setShowOnlineModes] = useState(false);
 
   if (!booking) return null;
   const amount = Number(booking.finalPaid) || 0;
@@ -141,7 +143,7 @@ export const ServicePaymentModal = ({ booking, onClose, onComplete, showToast })
           </button>
 
           <button
-            onClick={payOnline}
+            onClick={() => (paidId ? payOnline() : setShowOnlineModes((v) => !v))}
             disabled={busy}
             className="w-full flex items-center gap-2.5 p-2.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-left disabled:opacity-50"
           >
@@ -153,6 +155,27 @@ export const ServicePaymentModal = ({ booking, onClose, onComplete, showToast })
               <p className="text-[9.5px] text-stone-500">Cards, UPI, Wallets, NetBanking (via Razorpay)</p>
             </div>
           </button>
+
+          {showOnlineModes && !paidId && (
+            <div className="ml-4 pl-3 border-l-2 border-emerald-100 space-y-1.5">
+              <button
+                onClick={payOnline}
+                disabled={busy}
+                className="w-full p-2 rounded-lg border border-stone-200 hover:bg-stone-50 text-left disabled:opacity-50"
+              >
+                <p className="text-[11px] font-bold text-stone-900">Pay Now</p>
+                <p className="text-[9.5px] text-stone-500">Pay online now via Razorpay</p>
+              </button>
+              <button
+                onClick={() => finish({})}
+                disabled={busy}
+                className="w-full p-2 rounded-lg border border-stone-200 hover:bg-stone-50 text-left disabled:opacity-50"
+              >
+                <p className="text-[11px] font-bold text-stone-900">Pay at Salon</p>
+                <p className="text-[9.5px] text-stone-500">Any mode except cash (UPI, Card, Wallet)</p>
+              </button>
+            </div>
+          )}
         </div>
 
         {error && <p className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">{error}</p>}

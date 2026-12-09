@@ -10,4 +10,5 @@ temp_interactive_push.bat
 
 # Native app and APK builds ? kept local, not pushed
 mobile-user/
+mobile-salon/
 release/
