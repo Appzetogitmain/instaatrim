@@ -6,6 +6,7 @@ import { getBestOfferForService } from '../../../shared/lib/offers';
 import { dateKey } from '../../../shared/lib/time';
 import { pickedStylistId } from '../../../shared/lib/stylist';
 import { ServicePaymentModal } from '../components/ServicePaymentModal';
+import { useLocation } from 'react-router-dom';
 
 import { io } from 'socket.io-client';
 import { requestFirebaseToken, messaging } from '../../../shared/lib/firebase';
@@ -661,6 +662,9 @@ export const CustomerProvider = ({ children }) => {
 
   // Salon tapped "Complete" on my unpaid booking → ask how I pay (Pay at Salon / Pay Online)
   const [closedPayIds, setClosedPayIds] = useState([]);
+  // This provider wraps the whole site: the "Service has been completed" popup belongs to the
+  // customer pages only — never on the salon / admin panels open in the same browser.
+  const onCustomerPages = useLocation().pathname.startsWith('/customer');
   const payBooking = useMemo(
     () =>
       bookings.find(
@@ -959,7 +963,7 @@ export const CustomerProvider = ({ children }) => {
       {children}
       <ServicePaymentModal
         key={payBooking?.id || 'none'}
-        booking={payBooking}
+        booking={onCustomerPages ? payBooking : null}
         onClose={() => payBooking && setClosedPayIds((prev) => [...prev, payBooking.id])}
         onComplete={(bookingId, extra) => api.bookings.updateStatus(bookingId, 'Completed', extra)}
         showToast={showToast}

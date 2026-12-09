@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   CreditCard,
   Smartphone,
-  Banknote,
   Landmark,
   Wallet,
   AlertCircle,
@@ -131,8 +130,7 @@ export const CheckoutPage = () => {
   }
 
   const paymentOptions = [
-    { id: 'pay-online', name: 'Pay Online', sub: 'Cards, UPI, Wallets, NetBanking (via Razorpay)', icon: <Smartphone className="w-4 h-4 text-emerald-600" /> },
-    { id: 'pay-at-salon', name: 'Pay at Salon (COD)', label: 'Pay at Salon', sub: 'Pay cash or card after service', icon: <Banknote className="w-4 h-4 text-amber-600" /> }
+    { id: 'pay-online', name: 'Pay Online', sub: 'Cards, UPI, Wallets, NetBanking', icon: <Smartphone className="w-4 h-4 text-emerald-600" /> }
   ];
 
   const handleHoldExpire = () => {

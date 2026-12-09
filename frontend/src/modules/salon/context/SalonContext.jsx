@@ -170,6 +170,15 @@ export const SalonProvider = ({ children }) => {
     // 3. Socket.io listeners
     const socket = io(SOCKET_URL);
 
+    // A tab left open in the background can lose the socket and miss new bookings:
+    // reload this salon's bookings whenever the socket (re)connects and when the tab is shown again.
+    const refreshBookings = () => api.bookings.listBySalon(salonId).catch(() => {});
+    socket.on('connect', refreshBookings);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshBookings();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     socket.on('booking_created', (booking) => {
       if (String(booking.salonId) === String(salonId)) {
         console.log('[Salon Socket] New booking received:', booking);
@@ -238,6 +247,7 @@ export const SalonProvider = ({ children }) => {
 
     return () => {
       socket.disconnect();
+      document.removeEventListener('visibilitychange', onVisible);
       if (typeof unsubscribeFCM === 'function') unsubscribeFCM();
     };
   }, [isAuthenticated, salonId, dispatch, showToast]);
