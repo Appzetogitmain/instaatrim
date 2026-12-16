@@ -107,6 +107,7 @@ const BookingBill = ({ b }) => {
   const coupon = Math.round(n(b.discountAmount));
   const instant = n(b.instantDiscount);
   const wallet = n(b.walletRedeemed);
+  const elite = n(b.eliteDiscount);
   const stylistFee = n(b.stylistFee);
   const paid = n(b.finalPaid ?? b.totalAmount);
   const cashback = n(b.walletCashback);
@@ -118,6 +119,7 @@ const BookingBill = ({ b }) => {
     rows.push({ label: 'Item Total', value: `₹${n(bb.itemTotal)}` });
     if (n(bb.offerInstantDiscount) > 0) rows.push({ label: n(bb.offerWalletCashback) > 0 ? 'Instant Discount (50% of offer)' : 'Instant Discount', value: `-₹${n(bb.offerInstantDiscount)}`, green: true });
     if (instant > 0) rows.push({ label: `Instant Discount${n(bb.instantDiscountPercent) > 0 ? ` (${n(bb.instantDiscountPercent)}%)` : ''}`, value: `-₹${instant}`, green: true });
+    if (elite > 0) rows.push({ label: bb.eliteLabel || 'Elite Member Discount', value: `-₹${elite}`, green: true });
     if (wallet > 0) rows.push({ label: `Wallet Redeemed${n(bb.walletRedeemPercent) > 0 ? ` (${n(bb.walletRedeemPercent)}% of balance)` : ''}`, value: `-₹${wallet}`, green: true });
     if (coupon > 0) rows.push({ label: `Coupon Savings${b.couponApplied ? ` (${b.couponApplied})` : ''}`, value: `-₹${coupon}`, green: true });
     rows.push({ label: 'Safety & Hygiene Kit', value: n(bb.safetyHygieneFee) > 0 ? `₹${n(bb.safetyHygieneFee)}` : free });
@@ -126,9 +128,10 @@ const BookingBill = ({ b }) => {
     rows.push({ label: `Taxes & GST (${n(bb.taxRatePercent)}%)`, value: `₹${n(bb.taxAmount)}` });
   } else {
     // older booking: only the saved totals are known → fees & taxes shown together
-    const taxesFees = Math.max(0, Math.round(paid - (total - coupon - instant - wallet + stylistFee)));
+    const taxesFees = Math.max(0, Math.round(paid - (total - coupon - instant - elite - wallet + stylistFee)));
     rows.push({ label: 'Item Total', value: `₹${total}` });
     if (instant > 0) rows.push({ label: 'Instant Discount', value: `-₹${instant}`, green: true });
+    if (elite > 0) rows.push({ label: 'Elite Member Discount', value: `-₹${elite}`, green: true });
     if (wallet > 0) rows.push({ label: 'Wallet Redeemed', value: `-₹${wallet}`, green: true });
     if (coupon > 0) rows.push({ label: `Coupon Savings${b.couponApplied ? ` (${b.couponApplied})` : ''}`, value: `-₹${coupon}`, green: true });
     if (stylistFee > 0) rows.push({ label: `Stylist Fee${b.staffName ? ` (${b.staffName})` : ''}`, value: `₹${stylistFee}` });

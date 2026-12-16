@@ -25,6 +25,11 @@ const customerSchema = new mongoose.Schema({
         type: Boolean,
         default: false,
     },
+    elite_until: { // Elite membership valid till (set from the plan's months when it is bought)
+        type: Date,
+        default: null,
+    },
+    elite_payment_ids: { type: [String], default: [] }, // Razorpay payments used to buy Elite (each works once)
     wallet_balance: {
         type: Number,
         default: 0,

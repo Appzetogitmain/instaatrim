@@ -38,7 +38,8 @@ export const CheckoutPage = () => {
     createBooking,
     showToast,
     user,
-    setIsSlotPickerOpen
+    setIsSlotPickerOpen,
+    setIsEliteModalOpen
   } = useCustomer();
   const { state } = useAppData();
 
@@ -530,6 +531,18 @@ export const CheckoutPage = () => {
               <span>Instant Discount ({cartSummary.instantDiscountPercent}%)</span>
               <span>-₹{instantDiscount}</span>
             </div>
+          )}
+
+          {cartSummary.eliteDiscount > 0 && (
+            <div className="flex justify-between text-emerald-600 font-bold text-[11px]">
+              <span>{cartSummary.eliteLabel}</span>
+              <span>-₹{cartSummary.eliteDiscount}</span>
+            </div>
+          )}
+          {!cartSummary.eliteActive && cartSummary.eliteSavings > 0 && (
+            <button type="button" onClick={() => setIsEliteModalOpen(true)} className="block w-full text-left text-[10.5px] font-semibold text-amber-700 underline cursor-pointer">
+              Join Elite and save ₹{cartSummary.eliteSavings} on this booking
+            </button>
           )}
 
           {walletRedeemed > 0 && (

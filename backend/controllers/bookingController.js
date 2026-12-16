@@ -3,6 +3,7 @@ const Salon = require('../models/Salon');
 const PlatformSettings = require('../models/PlatformSettings');
 const { sendPushNotification } = require('../config/firebase');
 const { identify } = require('../middlewares/accessControl');
+const { isEliteActive, eliteDiscountFor } = require('../utils/elite');
 
 // ── Who may see / change a booking ──
 // admin → any; salon partner → its own salon's bookings; customer → their own bookings
@@ -22,8 +23,9 @@ const verifyOnlinePayment = async (paymentId, finalPaid) => {
     if (!paymentId || typeof paymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(paymentId)) {
         return { ok: false, message: 'Payment could not be verified. If money was deducted, please contact support.' };
     }
-    const used = await Booking.exists({ transactionId: paymentId });
-    if (used) return { ok: false, message: 'This payment is already used for another booking.' };
+    const used = (await Booking.exists({ transactionId: paymentId })) ||
+        (await require('../models/Customer').exists({ elite_payment_ids: paymentId })); // Elite membership payment
+    if (used) return { ok: false, message: 'This payment is already used.' };
     if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return { ok: null };
     try {
         const Razorpay = require('razorpay');
@@ -41,6 +43,7 @@ const verifyOnlinePayment = async (paymentId, finalPaid) => {
         return { ok: null };
     }
 };
+exports.verifyOnlinePayment = verifyOnlinePayment; // also used when buying Elite membership
 
 // ── Stylist time helpers (same rules as frontend shared/lib/availability.js) ──
 const NON_BLOCKING_STATUSES = ['Cancelled', 'No Show', 'Refunded'];
@@ -194,29 +197,36 @@ const verifyBookingPrices = async (data, { stylistPicked = false } = {}) => {
     const walletCashback = Math.round((subtotal * cashbackPct) / 100) + offerCashback;
     // Booking must belong to a real customer in DB (so wallet / cashback reach the right account)
     const cust = mongoose.Types.ObjectId.isValid(String(data.customerId))
-        ? await Customer.findById(data.customerId).select('wallet_balance is_elite').lean()
+        ? await Customer.findById(data.customerId).select('wallet_balance is_elite elite_until').lean()
         : null;
     if (!cust) {
         return { ok: false, message: 'Please login or sign up first to confirm your booking.' };
     }
+    // Elite member discount (EliteConfig in DB: % of the service total, max ₹ per booking). An app version that
+    // doesn't send it simply pays without it; nobody can take more than allowed.
+    const elite = isEliteActive(cust);
+    const eliteAllowed = elite ? eliteDiscountFor(await require('../models/EliteConfig').findOne({ isActive: true }), subtotal) : 0;
+    const eliteDiscount = Math.max(0, Math.min(Number(data.eliteDiscount) || 0, eliteAllowed));
+    // Coupon comes on top of Elite, together never more than the service total
+    allowedDiscount = Math.min(allowedDiscount, subtotal - eliteDiscount);
     const walletBalance = Number(cust.wallet_balance) || 0;
-    const maxRedeem = Math.min(Math.round((walletBalance * redeemPct) / 100), Math.max(0, subtotal - instantDiscount - allowedDiscount));
+    const maxRedeem = Math.min(Math.round((walletBalance * redeemPct) / 100), Math.max(0, subtotal - instantDiscount - eliteDiscount - allowedDiscount));
     const walletRedeemed = Math.max(0, Math.min(Number(data.walletRedeemed) || 0, maxRedeem));
 
     // 5) Amount paid can't be lower than the full bill — same formula as the customer app (CustomerContext.cartSummary):
-    //    total − coupon − wallet used + convenience fee (0 for Elite) + Safety & Hygiene fee
-    //    + Stylist fee (only when a specific stylist was picked) + GST on (total − coupon)
+    //    total − Elite discount − coupon − wallet used + convenience fee (0 for Elite) + Safety & Hygiene fee
+    //    + Stylist fee (only when a specific stylist was picked) + GST on (total − Elite discount − coupon)
     const safetyHygieneFee = Math.max(0, Number(s.safetyHygieneFee) || 0);
     const stylistFee = stylistPicked ? Math.max(0, Number(s.stylistFee) || 0) : 0;
-    const convenienceFee = cust.is_elite ? 0 : Math.max(0, Number(s.convenienceFee) || 0);
+    const convenienceFee = elite ? 0 : Math.max(0, Number(s.convenienceFee) || 0);
     const couponUsed = Math.min(discount, allowedDiscount);
-    const taxAmount = Math.round((Math.max(0, subtotal - couponUsed) * (Number(s.taxRatePercent) || 0)) / 100);
-    const minPayable = Math.max(0, subtotal - instantDiscount - couponUsed - walletRedeemed + convenienceFee + safetyHygieneFee + stylistFee) + taxAmount;
+    const taxAmount = Math.round((Math.max(0, subtotal - eliteDiscount - couponUsed) * (Number(s.taxRatePercent) || 0)) / 100);
+    const minPayable = Math.max(0, subtotal - instantDiscount - eliteDiscount - couponUsed - walletRedeemed + convenienceFee + safetyHygieneFee + stylistFee) + taxAmount;
     if (Number(data.finalPaid) < minPayable - TOL) {
         return { ok: false, message: REFRESH };
     }
 
-    return { ok: true, rewards: { instantDiscount, walletRedeemed, walletCashback, stylistFee } };
+    return { ok: true, rewards: { instantDiscount, eliteDiscount, walletRedeemed, walletCashback, stylistFee } };
 };
 
 // Walk-in seated by the salon at the counter. Paid at the salon, so: the service's own menu
@@ -376,7 +386,7 @@ exports.createBooking = async (req, res) => {
             if (pay.ok === null) bookingData.paymentStatus = 'Pending'; // saved, but not counted as paid until checked
         }
 
-        const rewards = priceCheck.rewards || { instantDiscount: 0, walletRedeemed: 0, walletCashback: 0, stylistFee: 0 };
+        const rewards = priceCheck.rewards || { instantDiscount: 0, eliteDiscount: 0, walletRedeemed: 0, walletCashback: 0, stylistFee: 0 };
         const booking = new Booking({
             ...bookingData,
             staffId,
@@ -384,6 +394,7 @@ exports.createBooking = async (req, res) => {
             stylistFee: rewards.stylistFee || 0, // server value (DB setting), never the app's
             // server-calculated rewards (never trusted from the app)
             instantDiscount: rewards.instantDiscount,
+            eliteDiscount: rewards.eliteDiscount,
             walletRedeemed: rewards.walletRedeemed,
             walletCashback: rewards.walletCashback,
             cashbackPending: rewards.walletCashback > 0,

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useAppData } from '../../../shared/store/AppDataProvider';
 import { api } from '../../../shared/services/api';
-import { computeDiscount, isFirstBookingForCustomer } from '../../../shared/store/selectors';
+import { computeDiscount, eliteDiscountFor, isEliteActive, isFirstBookingForCustomer } from '../../../shared/store/selectors';
 import { getBestOfferForService } from '../../../shared/lib/offers';
 import { dateKey } from '../../../shared/lib/time';
 import { pickedStylistId } from '../../../shared/lib/stylist';
@@ -144,6 +144,8 @@ export const CustomerProvider = ({ children }) => {
 
     // Fetch platform settings for commercial rules
     api.platformSettings.get().catch(console.error);
+    // Elite plan: member discount % and max ₹ (admin controlled)
+    api.elitePlan.get().catch(console.error);
 
     // Fetch dynamic notifications from DB for customer app
     fetch(`${API_BASE}/admin/notifications`)
@@ -613,11 +615,19 @@ export const CustomerProvider = ({ children }) => {
     if (appliedCoupon && subtotal >= (appliedCoupon.minOrder || 0)) {
       discount = computeDiscount(appliedCoupon, subtotal);
     }
+    // Elite member discount on the service total; the coupon comes on top, together never more than the total
+    const eliteActive = isEliteActive(user);
+    const eliteSavings = eliteDiscountFor(state.elitePlan, subtotal); // what a member saves on this cart
+    const eliteDiscount = eliteActive ? eliteSavings : 0;
+    const elitePercent = Number(state.elitePlan?.discountPercent) || 0;
+    const eliteCapped = eliteSavings < Math.round((subtotal * elitePercent) / 100);
+    const eliteLabel = `Elite Member Discount (${elitePercent}%${eliteCapped ? `, max ₹${eliteSavings}` : ''})`;
+    discount = Math.min(discount, subtotal - eliteDiscount);
     
     // Dynamic rules from DB Platform Settings
     const settings = state.platformSettings || {};
     // Elite members get 0 convenience fee
-    const convenienceFee = user?.is_elite ? 0 : (Number(settings.convenienceFee) || 0);
+    const convenienceFee = eliteActive ? 0 : (Number(settings.convenienceFee) || 0);
     const taxRatePercent = Number(settings.taxRatePercent) || 0;
     // Safety & Hygiene Kit fee per booking — set by admin in Platform Settings (0 = free)
     const safetyHygieneFee = cartItems.length > 0 ? Math.max(0, Number(settings.safetyHygieneFee) || 0) : 0;
@@ -625,7 +635,7 @@ export const CustomerProvider = ({ children }) => {
     const stylistName = cartItems.length > 0 && pickedStylistId(bookingSlot) ? bookingSlot.staffName : null;
     const stylistFee = stylistName ? Math.max(0, Number(settings.stylistFee) || 0) : 0;
     
-    const taxableAmount = Math.max(0, subtotal - discount);
+    const taxableAmount = Math.max(0, subtotal - eliteDiscount - discount);
     const taxAmount = Math.round((taxableAmount * taxRatePercent) / 100);
 
     // Booking rewards — % set by admin in Platform Settings (0 = off). Same rules as the backend.
@@ -642,20 +652,21 @@ export const CustomerProvider = ({ children }) => {
     const walletBalance = Number(user?.wallet_balance) || 0;
     const walletRedeemed = Math.min(
       Math.round((walletBalance * walletRedeemPercent) / 100),
-      Math.max(0, subtotal - instantDiscount - discount)
+      Math.max(0, subtotal - instantDiscount - eliteDiscount - discount)
     );
 
     // What the customer actually pays (same everywhere: cart, checkout, booking)
-    const payableBeforeTax = Math.max(0, subtotal - instantDiscount - discount - walletRedeemed + convenienceFee + safetyHygieneFee + stylistFee);
+    const payableBeforeTax = Math.max(0, subtotal - instantDiscount - eliteDiscount - discount - walletRedeemed + convenienceFee + safetyHygieneFee + stylistFee);
     const finalAmount = payableBeforeTax + taxAmount;
     const totalSavings = originalSubtotal - taxableAmount;
 
     return {
       subtotal, originalSubtotal, discount, taxAmount, taxRatePercent, convenienceFee, safetyHygieneFee, stylistFee, stylistName, finalAmount, totalSavings,
       instantDiscount, instantDiscountPercent, walletCashback, walletCashbackPercent, offerWalletCashback, offerInstantDiscount,
-      walletBalance, walletRedeemed, walletRedeemPercent, payableBeforeTax
+      walletBalance, walletRedeemed, walletRedeemPercent, payableBeforeTax,
+      eliteActive, eliteDiscount, eliteSavings, eliteLabel
     };
-  }, [cartItems, appliedCoupon, state.platformSettings, user?.is_elite, user?.wallet_balance, bookingSlot]);
+  }, [cartItems, appliedCoupon, state.platformSettings, state.elitePlan, user?.is_elite, user?.elite_until, user?.wallet_balance, bookingSlot]);
 
   // ---------------- Bookings (shared store) ----------------
   const bookings = useMemo(() => user ? state.bookings.filter((b) => b.customerId === user.id) : [], [state.bookings, user?.id]);
@@ -696,6 +707,7 @@ export const CustomerProvider = ({ children }) => {
         totalAmount: cartSummary.subtotal,
         discountAmount: cartSummary.discount,
         instantDiscount: cartSummary.instantDiscount,
+        eliteDiscount: cartSummary.eliteDiscount,
         walletRedeemed: cartSummary.walletRedeemed,
         walletCashback: cartSummary.walletCashback,
         finalPaid: cartSummary.finalAmount,
@@ -704,6 +716,7 @@ export const CustomerProvider = ({ children }) => {
           itemTotal: (cartSummary.subtotal || 0) + (cartSummary.offerInstantDiscount || 0),
           offerInstantDiscount: cartSummary.offerInstantDiscount || 0,
           instantDiscountPercent: cartSummary.instantDiscountPercent || 0,
+          eliteLabel: cartSummary.eliteDiscount > 0 ? cartSummary.eliteLabel : '',
           walletRedeemPercent: cartSummary.walletRedeemPercent || 0,
           safetyHygieneFee: cartSummary.safetyHygieneFee || 0,
           convenienceFee: cartSummary.convenienceFee || 0,

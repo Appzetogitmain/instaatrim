@@ -1,4 +1,7 @@
 const Customer = require('../models/Customer');
+const EliteConfig = require('../models/EliteConfig');
+const { identify } = require('../middlewares/accessControl');
+const { isEliteActive, nextEliteExpiry } = require('../utils/elite');
 
 const toCustomerResponse = (customer) => ({
     id: customer._id,
@@ -7,7 +10,8 @@ const toCustomerResponse = (customer) => ({
     email: customer.email || null,
     gender: customer.gender,
     dob: customer.dob || null,
-    is_elite: customer.is_elite,
+    is_elite: isEliteActive(customer),
+    elite_until: customer.elite_until || null,
     wallet_balance: customer.wallet_balance || 0,
     referral_code: customer.referral_code || null,
     referred_by_code: customer.referred_by_code || null,
@@ -76,7 +80,7 @@ const getAllCustomers = async (req, res) => {
             email: c.email || null,
             gender: c.gender,
             dob: c.dob || null,
-            isElite: c.is_elite,
+            isElite: isEliteActive(c),
             referralCode: c.referral_code || null,
             authProvider: c.auth_provider,
             createdAt: c.createdAt,
@@ -88,17 +92,47 @@ const getAllCustomers = async (req, res) => {
     }
 };
 
+// PATCH /api/customers/:id/elite  { planId, paymentId }
+// Customer: only after Razorpay confirms the payment for that plan. Admin: may activate without a payment.
 const upgradeToElite = async (req, res) => {
     try {
-        const customer = await Customer.findByIdAndUpdate(
-            req.params.id,
-            { is_elite: true },
-            { new: true }
-        );
+        const { planId, paymentId } = req.body || {};
+        const customer = await Customer.findById(req.params.id);
         if (!customer) {
             return res.status(404).json({ success: false, message: 'Customer not found' });
         }
-        res.status(200).json({ success: true, data: customer });
+        // Same payment sent again (retry / double tap) → already activated, never extended twice
+        if (paymentId && (customer.elite_payment_ids || []).includes(String(paymentId))) {
+            return res.status(200).json({ success: true, data: toCustomerResponse(customer) });
+        }
+
+        const byAdmin = !paymentId && identify(req).admin;
+        const config = await EliteConfig.findOne({ isActive: true });
+        const plans = (config && config.plans) || [];
+        const plan = plans.find((p) => String(p._id) === String(planId)) || (byAdmin ? plans[0] : null);
+        if (!plan) {
+            return res.status(400).json({ success: false, message: 'This membership plan is not available. Please refresh and try again.' });
+        }
+
+        if (!byAdmin) {
+            const { verifyOnlinePayment } = require('./bookingController');
+            const pay = await verifyOnlinePayment(paymentId, plan.price);
+            if (pay.ok === null) {
+                return res.status(503).json({ success: false, code: 'PAYMENT_CHECK_UNAVAILABLE', message: 'Payment could not be checked right now. Please try again.' });
+            }
+            if (!pay.ok) {
+                return res.status(402).json({ success: false, code: 'PAYMENT_NOT_VERIFIED', message: pay.message });
+            }
+        }
+
+        const update = { $set: { is_elite: true, elite_until: nextEliteExpiry(customer, plan.durationMonths) } };
+        const filter = { _id: customer._id };
+        if (!byAdmin) {
+            filter.elite_payment_ids = { $ne: String(paymentId) };
+            update.$push = { elite_payment_ids: String(paymentId) };
+        }
+        const updated = await Customer.findOneAndUpdate(filter, update, { new: true });
+        res.status(200).json({ success: true, data: toCustomerResponse(updated || (await Customer.findById(customer._id))) });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

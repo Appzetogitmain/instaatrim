@@ -52,10 +52,10 @@ export const AdminPlatformSettingsPage = () => {
   const [eliteForm, setEliteForm] = useState({
     title: 'Elite',
     discountText: 'Get 10% OFF on all bookings',
+    discountPercent: 10,
+    maxDiscount: 200,
     plans: [
-      { planName: 'Monthly', durationMonths: 1, price: 99, originalPrice: 199 },
-      { planName: 'Quarterly', durationMonths: 3, price: 199, originalPrice: 499 },
-      { planName: 'Annual', durationMonths: 12, price: 299, originalPrice: 999 }
+      { planName: '6 Months', durationMonths: 6, price: 500, originalPrice: 500 }
     ],
     benefits: [],
     isActive: true
@@ -112,8 +112,12 @@ export const AdminPlatformSettingsPage = () => {
       price: Number(p.price),
       originalPrice: Number(p.originalPrice)
     }));
+    const discountPercent = Math.min(100, Math.max(0, Number(eliteForm.discountPercent) || 0));
     await updateElitePlan({
       ...eliteForm,
+      discountPercent,
+      maxDiscount: Math.max(0, Number(eliteForm.maxDiscount) || 0),
+      discountText: `Get ${discountPercent}% OFF on all bookings`, // home page strip follows the real discount
       plans: parsedPlans
     });
     setIsSavingElite(false);
@@ -482,6 +486,28 @@ export const AdminPlatformSettingsPage = () => {
                         />
                       </div>
                     </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Member discount applied on every booking */}
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { field: 'discountPercent', label: 'Member Discount (%)', max: 100 },
+                  { field: 'maxDiscount', label: 'Max Discount per Booking (₹, 0 = no limit)' }
+                ].map((f) => (
+                  <div key={f.field}>
+                    <label className="block text-stone-400 font-semibold mb-1.5">{f.label}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={f.max}
+                      value={eliteForm[f.field] ?? ''}
+                      onChange={(e) => setEliteForm((prev) => ({ ...prev, [f.field]: e.target.value }))}
+                      className={`w-full p-2 rounded-lg border outline-none font-bold ${
+                        isLight ? 'bg-white border-stone-300 text-stone-900' : 'bg-[#14141e] border-[#36364d] text-white'
+                      }`}
+                    />
                   </div>
                 ))}
               </div>

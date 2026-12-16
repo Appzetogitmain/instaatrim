@@ -2,6 +2,7 @@ const Customer = require('../models/Customer');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { sendOtpSMS } = require('../services/smsService');
+const { isEliteActive } = require('../utils/elite');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'instaatrim_secret_key';
 
@@ -117,7 +118,8 @@ const verifyOTP = async (req, res) => {
                 phone: customer.phone,
                 email: customer.email,
                 gender: customer.gender,
-                is_elite: customer.is_elite,
+                is_elite: isEliteActive(customer),
+                elite_until: customer.elite_until || null,
                 referral_code: customer.referral_code,
             },
         });

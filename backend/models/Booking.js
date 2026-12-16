@@ -26,6 +26,7 @@ const bookingSchema = new mongoose.Schema({
   discountAmount: { type: Number, default: 0 },
   // Booking rewards (from Platform Settings at booking time)
   instantDiscount: { type: Number, default: 0 },
+  eliteDiscount: { type: Number, default: 0 }, // Elite member discount — borne by DrimStyle (salon share stays on totalAmount)
   walletRedeemed: { type: Number, default: 0 },
   walletCashback: { type: Number, default: 0 },
   // Cashback is credited only once the service is Completed; wallet used is refunded on Cancel / No-Show

@@ -106,7 +106,7 @@ export const EditProfilePage = () => {
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-700 to-brand-maroon text-white flex items-center justify-center font-bold text-xl shadow-md">
                 {formData.name ? formData.name.charAt(0).toUpperCase() : 'U'}
               </div>
-              {user.isElite && (
+              {user.is_elite && (
                 <div className="absolute -bottom-1 -right-1 bg-amber-400 text-stone-950 p-1 rounded-full shadow-xs">
                   <Crown className="w-3 h-3 fill-stone-950" />
                 </div>
@@ -117,7 +117,7 @@ export const EditProfilePage = () => {
                 <h2 className="text-sm font-bold text-stone-900 truncate">
                   {formData.name || 'Your Name'}
                 </h2>
-                {user.isElite && (
+                {user.is_elite && (
                   <span className="bg-amber-100 text-amber-900 text-[8.5px] font-extrabold px-1.5 py-0.5 rounded-full uppercase">
                     Elite Member
                   </span>

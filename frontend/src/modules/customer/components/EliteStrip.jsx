@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react';
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:6200/api';
 
 export const EliteStrip = () => {
-  const { setIsEliteModalOpen, user } = useCustomer();
+  const { setIsEliteModalOpen, user, elitePlan } = useCustomer();
   const [config, setConfig] = useState(null);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export const EliteStrip = () => {
     if (user?.is_elite) {
       return (
         <p className="text-[11px] font-medium text-stone-200">
-          You are an Elite member! <span className="text-amber-400 font-bold">10% OFF</span> applied.
+          You are an Elite member! <span className="text-amber-400 font-bold">{elitePlan?.discountPercent ?? 10}% OFF</span> applied.
         </p>
       );
     }

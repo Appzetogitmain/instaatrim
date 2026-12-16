@@ -29,12 +29,10 @@ export const EliteModal = () => {
 
   const benefits = config?.benefits || [];
   
-  const plans = config?.plans?.length > 0 ? config.plans : [
-    { planName: 'Annual', durationMonths: 12, price: 299, originalPrice: 999 }
-  ];
+  const plans = config?.plans || []; // only real plans from DB can be bought
   
   const selectedPlan = plans[selectedPlanIndex] || plans[0];
-  const price = selectedPlan.price;
+  const price = selectedPlan?.price;
 
   const confirmMembership = async (paymentId, method) => {
     if (!user || !user.id) {
@@ -42,20 +40,28 @@ export const EliteModal = () => {
       return;
     }
     try {
-      const res = await fetch(`${API_BASE}/customers/${user.id}/elite`, {
-        method: 'PATCH'
-      });
+      // Server checks this payment with Razorpay; if Razorpay is busy (503) try again — the money is already paid
+      let res;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 2000));
+        res = await fetch(`${API_BASE}/customers/${user.id}/elite`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planId: selectedPlan?._id, paymentId })
+        });
+        if (res.status !== 503) break;
+      }
       const data = await res.json();
       if (data.success) {
         showToast('You are now an DrimStyle Elite Club Member! 🎉');
         if (fetchMyProfile) await fetchMyProfile();
         setIsEliteModalOpen(false);
       } else {
-        throw new Error('Failed to update membership');
+        throw new Error(data.message || 'Failed to update membership');
       }
     } catch (e) {
       console.error(e);
-      showToast('Error confirming membership');
+      showToast(paymentId ? `Membership not activated yet. Contact support with payment ID ${paymentId}` : 'Error confirming membership');
     } finally {
       setIsProcessing(false);
     }
@@ -195,6 +201,12 @@ export const EliteModal = () => {
             ))}
           </div>
 
+          {user?.is_elite && user?.elite_until && (
+            <p className="text-[11px] font-semibold text-emerald-400">
+              Your membership is active till {new Date(user.elite_until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </p>
+          )}
+
           {/* Pricing Plans */}
           <div className="space-y-2 mt-2">
             {plans.map((plan, idx) => {
@@ -242,7 +254,7 @@ export const EliteModal = () => {
               Pay via COD
             </button>
             <button
-              disabled={isProcessing}
+              disabled={isProcessing || !selectedPlan}
               onClick={handleJoinRazorpay}
               className="flex-1 py-2.5 bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-300 hover:to-amber-200 text-stone-950 font-bold text-xs rounded-xl shadow-md transition-all active:scale-[0.985] flex items-center justify-center gap-1.5 disabled:opacity-50"
             >

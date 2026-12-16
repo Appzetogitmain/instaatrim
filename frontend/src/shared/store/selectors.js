@@ -54,6 +54,20 @@ export const computeDiscount = (coupon, subtotal) => {
   return 0;
 };
 
+// Elite membership — same rules as backend utils/elite.js
+export const isEliteActive = (user) =>
+  Boolean(user?.is_elite && (!user.elite_until || new Date(user.elite_until) > new Date()));
+
+// Member discount from the Elite plan in DB (% of the service total, max ₹ per booking; maxDiscount 0 = no limit).
+// maxDiscount missing = plan not loaded from DB yet → no discount is promised.
+export const eliteDiscountFor = (plan, subtotal) => {
+  if (plan?.maxDiscount === undefined || plan?.maxDiscount === null) return 0;
+  const total = Math.max(0, Number(subtotal) || 0);
+  let amount = Math.round((total * Math.max(0, Number(plan.discountPercent) || 0)) / 100);
+  if (Number(plan.maxDiscount) > 0) amount = Math.min(amount, Number(plan.maxDiscount));
+  return Math.min(amount, total);
+};
+
 export const reviewSummary = (reviews) => {
   if (!reviews.length) return { average: 0, total: 0, distribution: [0, 0, 0, 0, 0] };
   const distribution = [0, 0, 0, 0, 0]; // index 0 = 1-star .. index 4 = 5-star

@@ -6,9 +6,7 @@ exports.getEliteConfig = async (req, res) => {
         let config = await EliteConfig.findOne({ isActive: true });
         
         const defaultPlans = [
-            { planName: 'Monthly', durationMonths: 1, price: 99, originalPrice: 199 },
-            { planName: 'Quarterly', durationMonths: 3, price: 199, originalPrice: 499 },
-            { planName: 'Annual', durationMonths: 12, price: 299, originalPrice: 999 }
+            { planName: '6 Months', durationMonths: 6, price: 500, originalPrice: 500 }
         ];
 
         if (!config) {

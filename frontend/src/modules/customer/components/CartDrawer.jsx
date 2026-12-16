@@ -272,6 +272,12 @@ export const CartDrawer = () => {
                       <span>-₹{instantDiscount}</span>
                     </div>
                   )}
+                  {cartSummary.eliteDiscount > 0 && (
+                    <div className="flex justify-between text-[11px] text-emerald-600 font-medium">
+                      <span>{cartSummary.eliteLabel}</span>
+                      <span>-₹{cartSummary.eliteDiscount}</span>
+                    </div>
+                  )}
                   {walletRedeemed > 0 && (
                     <div className="flex justify-between text-[11px] text-emerald-600 font-medium">
                       <span>Wallet Redeemed (50% of balance)</span>

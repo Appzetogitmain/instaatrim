@@ -206,11 +206,13 @@ export const BookingConfirmationPage = () => {
             const coupon = Number(booking.discountAmount) || 0;
             const instant = Number(booking.instantDiscount) || 0;
             const wallet = Number(booking.walletRedeemed) || 0;
+            const elite = Number(booking.eliteDiscount) || 0;
             const paid = Number(booking.finalPaid ?? total) || 0;
-            const taxesFees = Math.max(0, Math.round(paid - (total - coupon - instant - wallet)));
+            const taxesFees = Math.max(0, Math.round(paid - (total - coupon - instant - elite - wallet)));
             const rows = [
               { label: 'Service total', value: `₹${total}` },
               instant > 0 && { label: 'Instant discount', value: `−₹${instant}`, green: true },
+              elite > 0 && { label: booking.billBreakdown?.eliteLabel || 'Elite Member Discount', value: `−₹${elite}`, green: true },
               coupon > 0 && { label: `Coupon${booking.couponApplied ? ` (${booking.couponApplied})` : ''}`, value: `−₹${Math.round(coupon)}`, green: true },
               wallet > 0 && { label: 'Wallet used', value: `−₹${wallet}`, green: true },
               taxesFees > 0 && { label: 'Taxes & fees', value: `+₹${taxesFees}` }

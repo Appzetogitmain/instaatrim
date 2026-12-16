@@ -1399,6 +1399,7 @@ const mapCustomerFromApi = (customer, fallback = {}) => ({
   gender: customer.gender || fallback.gender || 'female',
   dob: customer.dob || fallback.dob || null,
   is_elite: customer.is_elite ?? fallback.is_elite ?? false,
+  elite_until: customer.elite_until ?? null,
   wallet_balance: customer.wallet_balance !== undefined ? customer.wallet_balance : (fallback.wallet_balance || 0),
   referral_code: customer.referral_code || fallback.referral_code || null,
   favoriteSalonIds: (customer.favorite_salon_ids || fallback.favoriteSalonIds || []).map(String),

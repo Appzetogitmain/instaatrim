@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCustomer } from '../context/CustomerContext';
 import { useAppData } from '../../../shared/store/AppDataProvider';
+import { eliteDiscountFor } from '../../../shared/store/selectors';
 import { useNavigate } from 'react-router-dom';
 import {
   X,
@@ -120,10 +121,7 @@ export const ServiceDetailModal = () => {
     return pct > 0 ? pct : null; // no real discount → no "% OFF" badge (and no stray "0")
   }, [activeDetailService]);
 
-  const eliteSavings = useMemo(() => {
-    if (!activeDetailService?.price) return 100;
-    return Math.round(activeDetailService.price * 0.1);
-  }, [activeDetailService]);
+  const eliteSavings = eliteDiscountFor(state.elitePlan, activeDetailService?.price);
 
   // Smooth scroll & wheel triggers to transition from box modal to full-screen
   const handleScroll = (e) => {
@@ -358,6 +356,7 @@ export const ServiceDetailModal = () => {
                 </div>
 
                 {/* Elite Membership Perk banner */}
+                {eliteSavings > 0 && (
                 <div className="mt-2.5 bg-stone-900 text-white rounded-xl p-2.5 flex items-center justify-between shadow-2xs">
                   <div className="flex items-center gap-2">
                     <span className="font-serif font-black text-amber-400 text-xs">Elite</span>
@@ -369,6 +368,7 @@ export const ServiceDetailModal = () => {
                     Perk
                   </span>
                 </div>
+                )}
               </div>
 
               {/* Scroll / Expand Prompt (visible in boxed modal state) */}

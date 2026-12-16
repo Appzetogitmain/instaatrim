@@ -40,7 +40,7 @@ exports.getSalonAnalytics = async (req, res) => {
 
             // 3. Deduction Logic
             // Wallet Redeemed is whatever discount remains after instant discount
-            const walletRedeemed = Math.max(0, (billValue - finalPaid) - instantDiscount);
+            const walletRedeemed = Math.max(0, (billValue - finalPaid) - instantDiscount - (Number(b.eliteDiscount) || 0)); // Elite discount is DrimStyle's cost, not wallet
 
             // 4. Revenue Sharing (stylist fee goes 100% to the salon)
             const customerPays = finalPaid;

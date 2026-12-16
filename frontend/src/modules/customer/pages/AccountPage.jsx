@@ -35,6 +35,7 @@ export const AccountPage = () => {
     favoriteSalonIds,
     setIsReferModalOpen,
     setIsEliteModalOpen,
+    elitePlan,
     fetchMyProfile
   } = useCustomer();
 
@@ -74,7 +75,7 @@ export const AccountPage = () => {
                 <h1 className="text-sm font-bold tracking-tight truncate">
                   {user?.name || 'DrimStyle Guest'}
                 </h1>
-                {user?.isElite && (
+                {user?.is_elite && (
                   <span className="bg-amber-400 text-stone-950 font-black text-[8.5px] px-1.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-0.5">
                     <Crown className="w-2.5 h-2.5 fill-stone-950" />
                     Elite
@@ -108,7 +109,7 @@ export const AccountPage = () => {
             </div>
             <div>
               <span className="text-[11px] font-bold text-amber-300 block leading-tight">DrimStyle Elite Club</span>
-              <p className="text-[9.5px] text-stone-300 leading-tight">Enjoy 10% Extra OFF on salon services</p>
+              <p className="text-[9.5px] text-stone-300 leading-tight">Enjoy {elitePlan?.discountPercent ?? 10}% Extra OFF on salon services</p>
             </div>
           </div>
           <ChevronRight className="w-3.5 h-3.5 text-stone-400" />

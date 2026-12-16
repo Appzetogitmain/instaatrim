@@ -20,16 +20,16 @@ import { formatDateKeyFriendly, isScheduledSlotPast } from '../../../shared/lib/
 import { stationLabelFor } from '../../../shared/store/selectors';
 
 // Salon-side amount for a booking: service prices as the customer saw them in the cart
-// + Safety & Hygiene Kit + stylist fee (display only). Older / walk-in bookings → saved totalAmount.
+// + Safety & Hygiene Kit + stylist fee − Elite member discount (display only). Older / walk-in bookings → saved totalAmount.
 // eslint-disable-next-line react-refresh/only-export-components
 export const salonBillTotal = (booking) => {
   const items = booking?.billBreakdown?.items;
-  if (!Array.isArray(items)) return booking?.totalAmount;
+  if (!Array.isArray(items)) return booking?.totalAmount - (Number(booking?.eliteDiscount) || 0);
   const services = booking.services || [];
   return services.reduce((sum, item, i) => {
     const s = items.find((x) => x.id && x.id === item.id) || items[i] || null;
     return sum + (s ? Number(s.price) || 0 : Number(item.price) || 0) * (Number(item.quantity) || 1);
-  }, 0) + (Number(booking.billBreakdown.safetyHygieneFee) || 0) + (Number(booking.stylistFee) || 0);
+  }, 0) + (Number(booking.billBreakdown.safetyHygieneFee) || 0) + (Number(booking.stylistFee) || 0) - (Number(booking.eliteDiscount) || 0);
 };
 
 export const BookingDetailModal = ({ booking, isOpen, onClose }) => {
@@ -212,10 +212,24 @@ export const BookingDetailModal = ({ booking, isOpen, onClose }) => {
                 </div>
               )}
 
+              {/* Elite member discount: borne by DrimStyle, the salon's share stays on the full bill */}
+              {Number(booking.eliteDiscount) > 0 && (
+                <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-xs">
+                  <span className="font-medium text-stone-500">Elite Member Discount (by DrimStyle)</span>
+                  <span className="text-xs font-bold text-emerald-700">-₹{booking.eliteDiscount}</span>
+                </div>
+              )}
+
               <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-stone-900">
                 <span className="font-medium text-stone-500">Total Amount</span>
                 <span className="text-xs font-bold text-rose-900">₹{salonBillTotal(booking)}</span>
               </div>
+              {Number(booking.eliteDiscount) > 0 && (
+                <div className="flex items-center justify-between text-xs font-bold text-stone-900">
+                  <span className="font-medium text-stone-500">Customer Pays</span>
+                  <span>₹{booking.finalPaid}</span>
+                </div>
+              )}
 
               <div className="flex items-center justify-between text-[10px] text-stone-500 pt-1 border-t border-stone-100 font-normal">
                 <span className="font-semibold text-stone-700 flex items-center gap-1">
