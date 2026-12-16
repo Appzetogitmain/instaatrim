@@ -56,7 +56,7 @@ export const SalonBookingsPage = () => {
       return b.status === 'Completed';
     }
     return true;
-  });
+  }).sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)); // newest booking first
 
   return (
     <div
