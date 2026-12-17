@@ -615,12 +615,13 @@ export const CustomerProvider = ({ children }) => {
     if (appliedCoupon && subtotal >= (appliedCoupon.minOrder || 0)) {
       discount = computeDiscount(appliedCoupon, subtotal);
     }
-    // Elite member discount on the service total; the coupon comes on top, together never more than the total
+    // Elite member discount on the base price (Item Total, before offers); the coupon comes on top, together never more than the total
     const eliteActive = isEliteActive(user);
-    const eliteSavings = eliteDiscountFor(state.elitePlan, subtotal); // what a member saves on this cart
+    const eliteBase = subtotal + cartItems.reduce((acc, item) => acc + (Number(item.offerSavings) || 0) * (item.quantity || 1), 0);
+    const eliteSavings = Math.min(eliteDiscountFor(state.elitePlan, eliteBase), subtotal); // what a member saves on this cart
     const eliteDiscount = eliteActive ? eliteSavings : 0;
     const elitePercent = Number(state.elitePlan?.discountPercent) || 0;
-    const eliteCapped = eliteSavings < Math.round((subtotal * elitePercent) / 100);
+    const eliteCapped = eliteSavings < Math.round((eliteBase * elitePercent) / 100);
     const eliteLabel = `Elite Member Discount (${elitePercent}%${eliteCapped ? `, max ₹${eliteSavings}` : ''})`;
     discount = Math.min(discount, subtotal - eliteDiscount);
     

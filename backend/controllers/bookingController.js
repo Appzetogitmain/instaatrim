@@ -144,6 +144,7 @@ const verifyBookingPrices = async (data, { stylistPicked = false } = {}) => {
 
     // 1) Every service: real DB price (+ best live offer) must match what the app sent
     let subtotal = 0;
+    let baseTotal = 0; // service prices before offers (Elite % is taken on this)
     let offerCashback = 0; // wallet half of the offers (credited when the booking is Completed)
     for (const item of items) {
         const qty = Math.max(1, Math.min(10, Math.round(Number(item.quantity) || 1)));
@@ -159,6 +160,7 @@ const verifyBookingPrices = async (data, { stylistPicked = false } = {}) => {
             return { ok: false, message: `Price of "${svc.title}" is ₹${serverPrice} now. ${REFRESH}` };
         }
         subtotal += serverPrice * qty;
+        baseTotal += (Number(svc.price) || 0) * qty;
         offerCashback += cashback * qty;
     }
 
@@ -202,10 +204,10 @@ const verifyBookingPrices = async (data, { stylistPicked = false } = {}) => {
     if (!cust) {
         return { ok: false, message: 'Please login or sign up first to confirm your booking.' };
     }
-    // Elite member discount (EliteConfig in DB: % of the service total, max ₹ per booking). An app version that
+    // Elite member discount (EliteConfig in DB: % of the base price before offers, max ₹ per booking). An app version that
     // doesn't send it simply pays without it; nobody can take more than allowed.
     const elite = isEliteActive(cust);
-    const eliteAllowed = elite ? eliteDiscountFor(await require('../models/EliteConfig').findOne({ isActive: true }), subtotal) : 0;
+    const eliteAllowed = elite ? Math.min(eliteDiscountFor(await require('../models/EliteConfig').findOne({ isActive: true }), baseTotal), subtotal) : 0;
     const eliteDiscount = Math.max(0, Math.min(Number(data.eliteDiscount) || 0, eliteAllowed));
     // Coupon comes on top of Elite, together never more than the service total
     allowedDiscount = Math.min(allowedDiscount, subtotal - eliteDiscount);
