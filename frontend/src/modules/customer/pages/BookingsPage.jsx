@@ -184,7 +184,7 @@ const BookingBill = ({ b, salon }) => {
         className="w-full mt-1 py-1.5 rounded-lg border border-stone-300 text-stone-800 text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-stone-50 active:scale-95 transition-all cursor-pointer"
       >
         <Download className="w-3.5 h-3.5 text-brand-maroon" />
-        <span>Download Bill</span>
+        <span>Transaction Summary</span>
       </button>
     </div>
   );
