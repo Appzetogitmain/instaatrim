@@ -586,17 +586,8 @@ export const CheckoutPage = () => {
             )}
           </div>
 
-          <div className="flex justify-between text-stone-600 text-[11px]">
-            <span>Taxes &amp; GST ({cartSummary.taxRatePercent ?? 0}%)</span>
-            {cartSummary.taxAmount > 0 ? (
-              <span>₹{cartSummary.taxAmount}</span>
-            ) : (
-              <span className="text-emerald-600 font-bold">₹0</span>
-            )}
-          </div>
-
           <div className="border-t border-stone-200 pt-1.5 lg:pt-3 flex justify-between text-xs lg:text-base font-black text-stone-900">
-            <span>Customer Pays</span>
+            <span>Customer Pays (Inclusive of taxes)</span>
             <span>₹{Math.max(0, calculatedPayable + (cartSummary.taxAmount || 0))}</span>
           </div>
 

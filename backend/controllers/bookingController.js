@@ -217,12 +217,12 @@ const verifyBookingPrices = async (data, { stylistPicked = false } = {}) => {
 
     // 5) Amount paid can't be lower than the full bill — same formula as the customer app (CustomerContext.cartSummary):
     //    total − Elite discount − coupon − wallet used + convenience fee (0 for Elite) + Safety & Hygiene fee
-    //    + Stylist fee (only when a specific stylist was picked) + GST on (total − Elite discount − coupon)
+    //    + Stylist fee (only when a specific stylist was picked) + GST on the Platform Convenience Fee only (FREE → no GST)
     const safetyHygieneFee = Math.max(0, Number(s.safetyHygieneFee) || 0);
     const stylistFee = stylistPicked ? Math.max(0, Number(s.stylistFee) || 0) : 0;
     const convenienceFee = elite ? 0 : Math.max(0, Number(s.convenienceFee) || 0);
     const couponUsed = Math.min(discount, allowedDiscount);
-    const taxAmount = Math.round((Math.max(0, subtotal - eliteDiscount - couponUsed) * (Number(s.taxRatePercent) || 0)) / 100);
+    const taxAmount = Math.round((convenienceFee * (Number(s.taxRatePercent) || 0)) / 100);
     const minPayable = Math.max(0, subtotal - instantDiscount - eliteDiscount - couponUsed - walletRedeemed + convenienceFee + safetyHygieneFee + stylistFee) + taxAmount;
     if (Number(data.finalPaid) < minPayable - TOL) {
         return { ok: false, message: REFRESH };

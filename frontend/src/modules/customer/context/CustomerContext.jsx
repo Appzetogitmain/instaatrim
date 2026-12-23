@@ -637,7 +637,7 @@ export const CustomerProvider = ({ children }) => {
     const stylistFee = stylistName ? Math.max(0, Number(settings.stylistFee) || 0) : 0;
     
     const taxableAmount = Math.max(0, subtotal - eliteDiscount - discount);
-    const taxAmount = Math.round((taxableAmount * taxRatePercent) / 100);
+    const taxAmount = Math.round((convenienceFee * taxRatePercent) / 100); // GST only on the Platform Convenience Fee (FREE → ₹0)
 
     // Booking rewards — % set by admin in Platform Settings (0 = off). Same rules as the backend.
     const pct = (v, d) => (v === undefined || v === null || Number.isNaN(Number(v)) ? d : Math.max(0, Number(v)));

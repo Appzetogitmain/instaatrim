@@ -318,16 +318,8 @@ export const CartDrawer = () => {
                     )}
                   </div>
 
-                  <div className="flex justify-between text-[11px] text-stone-600">
-                    <span>Taxes &amp; GST ({cartSummary.taxRatePercent ?? 0}%)</span>
-                    {cartSummary.taxAmount > 0 ? (
-                      <span>₹{cartSummary.taxAmount}</span>
-                    ) : (
-                      <span className="text-emerald-600 font-bold">₹0</span>
-                    )}
-                  </div>
                   <div className="border-t border-stone-200 pt-1.5 flex justify-between font-black text-xs text-stone-900">
-                    <span>To Pay</span>
+                    <span>To Pay (Inclusive of taxes)</span>
                     <span>₹{finalPayableTotal}</span>
                   </div>
 
@@ -358,7 +350,7 @@ export const CartDrawer = () => {
           {cartItems.length > 0 && (
             <div className="px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-3 bg-white border-t border-stone-200 shadow-soft-up">
               <div className="flex items-center justify-between mb-1.5 text-xs">
-                <span className="text-stone-500 font-medium">Total Payable</span>
+                <span className="text-stone-500 font-medium">Total Payable (Inclusive of taxes)</span>
                 <span className="text-sm font-black text-stone-900">₹{finalPayableTotal}</span>
               </div>
               <button

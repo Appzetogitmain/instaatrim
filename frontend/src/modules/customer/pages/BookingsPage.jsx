@@ -125,7 +125,6 @@ const BookingBill = ({ b }) => {
     rows.push({ label: 'Safety & Hygiene Kit', value: n(bb.safetyHygieneFee) > 0 ? `₹${n(bb.safetyHygieneFee)}` : free });
     if (stylistFee > 0) rows.push({ label: `Stylist Fee${b.staffName ? ` (${b.staffName})` : ''}`, value: `₹${stylistFee}` });
     rows.push({ label: 'Platform Convenience Fee', value: n(bb.convenienceFee) > 0 ? `₹${n(bb.convenienceFee)}` : free });
-    rows.push({ label: `Taxes & GST (${n(bb.taxRatePercent)}%)`, value: `₹${n(bb.taxAmount)}` });
   } else {
     // older booking: only the saved totals are known → fees & taxes shown together
     const taxesFees = Math.max(0, Math.round(paid - (total - coupon - instant - elite - wallet + stylistFee)));
@@ -149,7 +148,7 @@ const BookingBill = ({ b }) => {
         </div>
       ))}
       <div className="border-t border-stone-200 pt-1 flex justify-between font-black text-xs text-stone-900">
-        <span>{cancelled ? 'Total' : /salon|cod/i.test(b.paymentMethod || '') && b.status !== 'Completed' ? 'To Pay at Salon' : 'Total Paid'}</span>
+        <span>{cancelled ? 'Total' : /salon|cod/i.test(b.paymentMethod || '') && b.status !== 'Completed' ? 'To Pay at Salon' : 'Total Paid'} (Inclusive of taxes)</span>
         <span>₹{paid}</span>
       </div>
       {cashback > 0 && (
