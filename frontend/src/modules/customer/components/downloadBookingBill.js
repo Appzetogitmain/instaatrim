@@ -1,5 +1,5 @@
 // "Download Bill" on My Bookings: builds a printable receipt (Summary and Receipt + DrimStyle Terms)
-// and opens the browser's print dialog, where the customer picks "Save as PDF".
+// and downloads it as a PDF file (DrimStyle-Bill-<id>.pdf). If that fails, the print dialog opens instead.
 // Amounts are the same rows as the Bill Breakdown on the booking card (BookingsPage → billRows).
 import { TERMS_DEFAULTS } from '../../../shared/data/legalDefaults';
 import { formatDateKeyFriendly } from '../../../shared/lib/time';
@@ -25,7 +25,7 @@ const fmtDateTime = (iso) => {
 };
 
 // b = booking, salon = salon from DB (or null), bill = { rows, totalLabel, paid } from BookingsPage
-export const downloadBookingBill = (b, salon, bill) => {
+export const downloadBookingBill = async (b, salon, bill) => {
   const n = (v) => Number(v) || 0;
   const shown = b.billBreakdown?.items || [];
   const items = (b.services || []).map((item, i) => {
@@ -55,9 +55,8 @@ export const downloadBookingBill = (b, salon, bill) => {
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>DrimStyle-Bill-${esc(b.id)}</title>
 <style>
-  @page { size: A4; margin: 14mm; }
   * { box-sizing: border-box; }
-  body { font-family: Arial, Helvetica, sans-serif; color: #1c1917; font-size: 12px; margin: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #1c1917; font-size: 12px; margin: 0; padding: 40px 44px; width: 794px; background: #fff; }
   h1 { font-size: 18px; margin: 0 0 4px; }
   .brand { color: #7a1734; font-weight: 700; font-size: 13px; margin-bottom: 14px; }
   table { width: 100%; border-collapse: collapse; }
@@ -96,28 +95,54 @@ export const downloadBookingBill = (b, salon, bill) => {
   <div class="foot">This is a computer-generated receipt from DrimStyle.</div>
 </body></html>`;
 
+  // Receipt is laid out in an off-screen iframe (own styles, A4 width), then saved as an image PDF
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;';
   document.body.appendChild(frame);
   const doc = frame.contentWindow.document;
   doc.open();
   doc.write(html);
   doc.close();
-  const pageTitle = document.title;
-  document.title = `DrimStyle-Bill-${b.id}`; // suggested PDF file name in most browsers
-  let done = false;
-  const cleanup = () => {
-    if (done) return;
-    done = true;
-    document.title = pageTitle;
+  const fileName = `DrimStyle-Bill-${b.id}.pdf`;
+  try {
+    const [{ jsPDF }, { default: html2canvas }] = await Promise.all([import('jspdf'), import('html2canvas')]);
+    if (doc.fonts?.ready) await doc.fonts.ready;
+    const height = Math.ceil(doc.body.getBoundingClientRect().height); // receipt only, no empty space below
+    const canvas = await html2canvas(doc.body, { scale: 2, backgroundColor: '#ffffff', windowWidth: 794, height, windowHeight: height });
+    const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const pxPerPt = canvas.width / pageW;
+    const pagePx = Math.floor(pageH * pxPerPt);
+    // long receipts continue on the next A4 page
+    for (let y = 0, page = 0; y < canvas.height; y += pagePx, page += 1) {
+      const h = Math.min(pagePx, canvas.height - y);
+      const part = document.createElement('canvas');
+      part.width = canvas.width;
+      part.height = h;
+      part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+      if (page > 0) pdf.addPage();
+      pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageW, h / pxPerPt);
+    }
+    pdf.save(fileName);
     frame.remove();
-  };
-  // mobile browsers return from print() at once → remove the receipt only after printing ends
-  frame.contentWindow.addEventListener('afterprint', () => setTimeout(cleanup, 500));
-  setTimeout(() => {
+  } catch (err) {
+    // fallback: browser print dialog ("Save as PDF")
+    console.error('Bill PDF download failed, opening print instead:', err);
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+    const pageTitle = document.title;
+    document.title = fileName.replace(/\.pdf$/, '');
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      document.title = pageTitle;
+      frame.remove();
+    };
+    frame.contentWindow.addEventListener('afterprint', () => setTimeout(cleanup, 500));
     frame.contentWindow.focus();
     frame.contentWindow.print();
     setTimeout(cleanup, 120000);
-  }, 250);
+  }
 };
