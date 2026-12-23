@@ -6,9 +6,10 @@ import { RateReviewModal } from '../components/RateReviewModal';
 import { RescheduleModal } from '../components/RescheduleModal';
 import { BOOKING_STATUS, STATUS_META, toneClasses, isUpcoming } from '../../../shared/lib/bookingStatus';
 import { formatDateKeyFriendly } from '../../../shared/lib/time';
-import { Calendar, Clock, MapPin, Star, RotateCcw, Check, Sparkles, Navigation, Phone } from 'lucide-react';
+import { Calendar, Clock, MapPin, Star, RotateCcw, Check, Sparkles, Navigation, Phone, Download } from 'lucide-react';
 import { useAppData } from '../../../shared/store/AppDataProvider';
 import { salonPhone, salonDirectionsUrl } from '../../../shared/store/selectors';
+import { downloadBookingBill } from '../components/downloadBookingBill';
 
 // Salon's own address + Directions + Call (salon details from DB)
 const SalonContact = ({ salon }) => {
@@ -100,7 +101,7 @@ const ServiceLines = ({ b }) => {
 
 // Same Bill Breakdown rows as the cart, read from the saved booking.
 // New bookings carry `billBreakdown` (cart snapshot); older ones fall back to the saved amounts.
-const BookingBill = ({ b }) => {
+const BookingBill = ({ b, salon }) => {
   const n = (v) => Number(v) || 0;
   const bb = b.billBreakdown || null;
   const total = n(b.totalAmount);
@@ -138,6 +139,10 @@ const BookingBill = ({ b }) => {
   }
 
   const offerCb = bb ? n(bb.offerWalletCashback) : 0;
+  const totalLabel = `${cancelled ? 'Total' : /salon|cod/i.test(b.paymentMethod || '') && b.status !== 'Completed' ? 'To Pay at Salon' : 'Total Paid'} (Inclusive of taxes)`;
+  // Download Bill → same rows as shown here (FREE badge as text)
+  const downloadBill = () =>
+    downloadBookingBill(b, salon, { rows: rows.map((r) => ({ label: r.label, value: r.value === free ? 'FREE' : r.value })), totalLabel, paid });
   return (
     <div className="pt-2 border-t border-stone-100 space-y-1">
       <h5 className="text-[11px] font-bold text-stone-800">Bill Breakdown</h5>
@@ -148,7 +153,7 @@ const BookingBill = ({ b }) => {
         </div>
       ))}
       <div className="border-t border-stone-200 pt-1 flex justify-between font-black text-xs text-stone-900">
-        <span>{cancelled ? 'Total' : /salon|cod/i.test(b.paymentMethod || '') && b.status !== 'Completed' ? 'To Pay at Salon' : 'Total Paid'} (Inclusive of taxes)</span>
+        <span>{totalLabel}</span>
         <span>₹{paid}</span>
       </div>
       {cashback > 0 && (
@@ -173,6 +178,14 @@ const BookingBill = ({ b }) => {
           )}
         </div>
       )}
+      <button
+        type="button"
+        onClick={downloadBill}
+        className="w-full mt-1 py-1.5 rounded-lg border border-stone-300 text-stone-800 text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-stone-50 active:scale-95 transition-all cursor-pointer"
+      >
+        <Download className="w-3.5 h-3.5 text-brand-maroon" />
+        <span>Download Bill</span>
+      </button>
     </div>
   );
 };
@@ -286,7 +299,7 @@ export const BookingsPage = () => {
                     </div>
                   )}
 
-                  <BookingBill b={b} />
+                  <BookingBill b={b} salon={salonOf(b)} />
 
                   {/* Live Status Progression — now bound to the real status */}
                   <StatusProgress status={b.status} />
@@ -336,7 +349,7 @@ export const BookingsPage = () => {
                   {/* Services */}
                   <ServiceLines b={b} />
 
-                  <BookingBill b={b} />
+                  <BookingBill b={b} salon={salonOf(b)} />
 
                   {b.rating && (
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-1.5 flex items-center gap-1.5 text-[11px] text-amber-900">
