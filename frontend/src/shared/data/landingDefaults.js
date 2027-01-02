@@ -294,7 +294,7 @@ export const LANDING_DEFAULTS = {
     legalName: 'MINDPIXEL GLOBAL TECH PRIVATE LIMITED',
     phone: '',
     email: 'support@drimstyle.com',
-    address: 'Gr Floor, 242/1&2/38, Tejaswini Soc, D P Road, Baner Gaon, Pune, Maharashtra 411045'
+    address: '1019/1 Near Housing Board, Hathital, Gupteshwar, Jabalpur, Jabalpur- 482001, Madhya Pradesh'
   }
 };
 

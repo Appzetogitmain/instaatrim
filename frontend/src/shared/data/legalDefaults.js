@@ -88,7 +88,7 @@ export const PRIVACY_DEFAULTS = {
     },
     {
       title: 'Grievance Officer',
-      body: 'Privacy-related complaints may be submitted to the designated grievance officer at MINDPIXEL GLOBAL TECH PRIVATE LIMITED (owner of the DrimStyle brand), Gr Floor, 242/1&2/38, Tejaswini Soc, D P Road, Baner Gaon, Pune, Haveli, Maharashtra, India, 411045.'
+      body: 'Privacy-related complaints may be submitted to the designated grievance officer at MINDPIXEL GLOBAL TECH PRIVATE LIMITED (owner of the DrimStyle brand), 1019/1 Near Housing Board, Hathital, Gupteshwar, Jabalpur, Jabalpur- 482001, Madhya Pradesh, India.'
     },
     {
       title: 'Contact',
@@ -166,7 +166,7 @@ export const TERMS_DEFAULTS = {
     },
     {
       title: 'Governing Law & Jurisdiction',
-      body: 'These Terms shall be governed by the laws of India. Courts having jurisdiction over Pune, Maharashtra shall have exclusive jurisdiction over disputes.'
+      body: 'These Terms shall be governed by the laws of India. Courts having jurisdiction over Jabalpur, Madhya Pradesh shall have exclusive jurisdiction over disputes.'
     },
     {
       title: 'Changes to Terms',
